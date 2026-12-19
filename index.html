@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crash Atlas — Weekly issue triage</title>
+<style>
+:root{--ink:#182c43;--sub:#596c81;--line:#d7e1ea;--teal:#126d75;--bg:#f2f6f9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif}
+header{background:#14283f;color:white;padding:22px max(22px,5vw);display:flex;align-items:center;justify-content:space-between;gap:16px}
+header h1{margin:0;font-size:25px;letter-spacing:-.6px}header p{color:#b6c8dc;margin:4px 0 0}
+main{max-width:1450px;margin:auto;padding:24px}
+section,article{background:white;border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 8px;letter-spacing:-.3px}h3{font-size:15px;margin:18px 0 8px}
+p{line-height:1.55}button,input,select{font:inherit;padding:10px;border:1px solid #bac9d6;border-radius:7px}
+button{background:var(--teal);color:white;cursor:pointer;border-color:var(--teal);font-weight:600}
+button.secondary{background:white;color:#34465c;border-color:var(--line)}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #74c9cd;outline-offset:2px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:16px 0 0}
+.metric{background:#f1f6f8;padding:13px 15px;border:1px solid #e1e9ef;border-radius:8px}
+.metric b{display:block;font-size:25px;margin-top:4px;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;min-width:760px}
+td,th{text-align:left;padding:12px 10px;border-bottom:1px solid #e5ebf1;vertical-align:top}
+th{font-size:11px;letter-spacing:.4px;color:#597085;text-transform:uppercase;background:#f6f8fb;white-space:nowrap}
+td:nth-child(n+3){font-variant-numeric:tabular-nums}tbody tr:hover{background:#f7fafb}
+td b{font-size:13px;line-height:1.4;font-weight:650}.tag{display:inline-flex;padding:4px 9px;border-radius:20px;background:#e4ebf2;text-transform:uppercase;font-size:10px;font-weight:700;letter-spacing:.35px;color:#435468}
+.new{background:#d7f2e8;color:#166345}.back{background:#fce7cb;color:#854f12}.ongoing{background:#e0edff;color:#275995}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f8;padding:15px;border-radius:8px;font-size:12px;color:#273b51}
+dialog{width:min(920px,94vw);max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:14px;padding:24px;color:var(--ink)}
+dialog::backdrop{background:#14283f9c}.scroll{overflow:auto}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+small,.sub{color:var(--sub)}.sub{font-size:13px;margin:4px 0 16px}.section-head{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#notice{margin:10px 0 0;color:#35536c}.error{color:#a82c2c!important}.history{margin-top:14px;border-top:1px solid var(--line);padding-top:13px}
+summary{cursor:pointer;font-weight:600}.history table{min-width:440px;margin-top:10px}
+.detail-report{border-top:1px solid var(--line);padding:11px 0}.pager{display:flex;align-items:center;gap:12px;margin-top:12px}
+#search{flex:1;min-width:200px}.count{font-size:12px;color:var(--sub)}.detail-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px}
+.detail-meta div{background:#f4f7fa;padding:10px;border-radius:7px;overflow-wrap:anywhere}.detail-meta strong{display:block;margin-top:3px}
+@media(max-width:640px){main{padding:12px}header{padding:17px}section,article{padding:14px}input[type=file]{max-width:100%}}
+</style>
+</head>
+<body>
+<header><div><h1>Crash Atlas</h1><p>Weekly crash report triage</p></div><small style="color:#c3d4e3">Local workspace</small></header>
+<main>
+<section aria-labelledby="import-heading">
+  <div class="section-head"><div><h2 id="import-heading">Import weekly reports</h2><p class="sub">Upload one TXT file at a time, in chronological order.</p></div><button class="secondary" id="reset">Reset workspace</button></div>
+  <div class="toolbar"><input type="file" id="file" accept=".txt,text/plain" aria-label="Weekly report file"><button id="upload">Process file</button></div>
+  <p id="notice" role="status">No reports imported yet.</p>
+  <div class="metrics" id="metrics"></div>
+  <details class="history"><summary>Import history <span id="history-count" class="count"></span></summary><div class="scroll"><table><thead><tr><th>Week</th><th>File</th><th>Added</th><th>Duplicates</th><th>Invalid</th></tr></thead><tbody id="history-rows"></tbody></table></div></details>
+</section>
+<article>
+  <div class="section-head"><div><h2>Issue inventory</h2><p class="sub">Ordered by latest-week known users, then fatal users and report count.</p></div><span id="visible-count" class="count"></span></div>
+  <div class="toolbar" style="margin-bottom:15px"><input id="search" aria-label="Search issues" placeholder="Search title, issue ID or release"><select id="filter" aria-label="Issue status"><option value="">All statuses</option><option value="new">New</option><option value="ongoing">Ongoing</option><option value="back">Back</option><option value="quiet">Quiet</option></select></div>
+  <div class="scroll"><table><thead><tr><th>Issue</th><th>Status</th><th>Current users</th><th>Current reports</th><th>Total reports</th><th>Total users</th><th>Releases</th><th>Details</th></tr></thead><tbody id="rows"></tbody></table></div>
+</article>
+</main>
+<dialog id="detail" aria-labelledby="detail-title"><div class="section-head"><h2 id="detail-title">Issue details</h2><button class="secondary" id="close-detail">Close</button></div><div id="content"></div><h3>Associated reports</h3><div id="report-list"></div><div class="pager"><button class="secondary" id="previous">Previous</button><span id="page-info" class="count"></span><button class="secondary" id="next">Next</button></div></dialog>
+<script>
+const $ = id => document.getElementById(id);
+let issues = [], selectedIssue = null, offset = 0;
+const pageSize = 25;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n).toLocaleString();
+function notice(message, error=false) {
+  $('notice').textContent=message;
+  $('notice').classList.toggle('error',error);
+}
+async function api(url, options) {
+  const response=await fetch(url,options), data=await response.json();
+  if (!response.ok) throw Error(data.error || 'Request failed');
+  return data;
+}
+function render() {
+  const q=$('search').value.toLowerCase(), filter=$('filter').value;
+  const list=issues.filter(i=>(!filter||i.status===filter)&&JSON.stringify([i.title,i.id,'ISS-'+i.id,i.releases]).toLowerCase().includes(q));
+  $('visible-count').textContent=`${list.length} of ${issues.length} issues`;
+  $('rows').innerHTML=list.map(i=>`<tr><td><small>ISS-${i.id}</small><br><b>${esc(i.title)}</b></td><td><span class="tag ${i.status}">${i.status}</span></td><td>${fmt(i.current_users)}</td><td>${fmt(i.current)}</td><td>${fmt(i.count)}</td><td>${fmt(i.users)}</td><td>${esc(i.releases.join(', '))}</td><td><button class="secondary" onclick="details(${i.id})" aria-label="View issue ${i.id}">View</button></td></tr>`).join('')||'<tr><td colspan="8">No matching issues.</td></tr>';
+}
+async function refresh() {
+  const d=await api('/api/issues');
+  issues=d.issues;
+  const s=d.summary;
+  $('metrics').innerHTML=[['Tracked issues',issues.length],['Added this week',s?.added??0],['Duplicates',s?.duplicates??0],['Invalid reports',s?.invalid??0]].map(([k,v])=>`<div class="metric"><small>${k}</small><b>${fmt(v)}</b></div>`).join('');
+  $('history-count').textContent=`(${d.history.length})`;
+  $('history-rows').innerHTML=d.history.map(h=>`<tr><td>${h.id}</td><td>${esc(h.name)}</td><td>${fmt(h.added)}</td><td>${fmt(h.duplicates)}</td><td>${fmt(h.invalid)}</td></tr>`).join('')||'<tr><td colspan="5">No files imported.</td></tr>';
+  if(s)notice(`Latest import #${s.id}: ${s.name}`);
+  render();
+}
+async function loadPage() {
+  $('previous').disabled=true;$('next').disabled=true;
+  try {
+    const r=await api(`/api/reports?id=${selectedIssue.id}&offset=${offset}&limit=${pageSize}`);
+    $('report-list').innerHTML=r.reports.map(x=>`<details class="detail-report"><summary>${esc(x.id)} · ${esc(x.time)} · ${esc(x.release)} · crashed: ${esc(x.crashed)}</summary><p>${esc(x.device)} · ${esc(x.user||'Anonymous')}</p><pre>${esc(x.trace)}</pre></details>`).join('');
+    $('page-info').textContent=`Reports ${fmt(offset+1)}–${fmt(Math.min(offset+pageSize,r.total))} of ${fmt(r.total)}`;
+    $('previous').disabled=offset===0;
+    $('next').disabled=offset+pageSize>=r.total;
+  } catch(e) {$('report-list').textContent=e.message}
+}
+async function details(id) {
+  selectedIssue=issues.find(i=>i.id===id);
+  offset=0;
+  const i=selectedIssue;
+  $('detail-title').textContent=`ISS-${id} · ${i.status.toUpperCase()}`;
+  const info=[['Total reports',fmt(i.count)],['Total known users',fmt(i.users)],['Current-week reports',fmt(i.current)],['Current-week known users',fmt(i.current_users)],['Current fatal users',fmt(i.fatal_users)],['Releases',i.releases.join(', ')],['First seen',i.first],['Last seen',i.last]];
+  $('content').innerHTML=`<p><strong>${esc(i.title)}</strong></p><div class="detail-meta">${info.map(([k,v])=>`<div><small>${esc(k)}</small><strong>${esc(v)}</strong></div>`).join('')}</div><h3>Example stack trace</h3><pre>${esc(i.trace)}</pre>`;
+  $('report-list').textContent='Loading reports…';
+  $('detail').showModal();
+  await loadPage();
+}
+$('previous').onclick=()=>{offset=Math.max(0,offset-pageSize);loadPage()};
+$('next').onclick=()=>{offset+=pageSize;loadPage()};
+$('close-detail').onclick=()=>$('detail').close();
+$('search').oninput=render;
+$('filter').onchange=render;
+$('upload').onclick=async()=>{
+  const file=$('file').files[0]; if(!file){notice('Select a TXT report file first.',true);return}
+  $('upload').disabled=true;$('reset').disabled=true;notice(`Processing ${file.name}…`);
+  try{
+    await api('/api/import',{method:'POST',headers:{'X-Filename':encodeURIComponent(file.name)},body:file});
+    await refresh();$('file').value='';
+  }catch(e){notice(e.message,true)}
+  finally{$('upload').disabled=false;$('reset').disabled=false}
+};
+$('reset').onclick=async()=>{
+  if(!confirm('Delete all imported reports and issue history?'))return;
+  $('reset').disabled=true;$('upload').disabled=true;
+  try{await api('/api/reset',{method:'POST'});$('search').value='';$('filter').value='';await refresh();notice('Workspace reset.')}
+  catch(e){notice(e.message,true)}
+  finally{$('reset').disabled=false;$('upload').disabled=false}
+};
+refresh().catch(e=>notice(e.message,true));
+</script>
+</body>
+</html>

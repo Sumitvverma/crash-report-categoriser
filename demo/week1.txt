@@ -1,0 +1,10 @@
+=== report a ===
+time: 2026-11-02T09:23:00Z
+release: 4.1.0
+user: u1
+device: Pixel
+crashed: yes
+
+java.lang.IllegalArgumentException: Cannot round NaN value.
+    at com.example.Chart.draw(Chart.kt:10)
+    at android.os.Looper.loop(Looper.java:1)
